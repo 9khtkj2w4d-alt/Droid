@@ -29,7 +29,7 @@ from typing import Dict, Any, Optional
 
 import yaml
 from stellar_sdk import Server
-from xrpl.clients import WebsocketClient
+from xrpl.asyncio.clients import AsyncWebsocketClient
 from xrpl.models.requests import Subscribe
 
 from logger import get_logger, log_transaction, log_alert, log_error
@@ -386,28 +386,14 @@ class XRPWatcher(BaseWatcher):
         return None
 
     def monitor(self) -> None:
-        """Monitor Ripple network for transactions with fallback server support."""
-        async def try_connect_and_monitor(url: str) -> bool:
-            """Try to connect to a specific WebSocket URL and monitor."""
+        """Monitor Ripple network for transactions."""
+        async def run_websocket():
+            client = AsyncWebsocketClient(self.api_config.get('websocket_url', 'wss://s1.ripple.com/'))
             try:
-                self.logger.info(f"Attempting to connect to Ripple server: {url}")
-                self.client = WebsocketClient(url)
-
-                # Use async context manager for proper connection handling
-                async with self.client as client:
-                    self.logger.info(f"Successfully connected to {url}")
-
-                    # Test connection with a simple request first
-                    from xrpl.models.requests import ServerInfo
-                    server_info = ServerInfo()
-                    response = await client.request(server_info)
-                    self.logger.info(f"Server info received: {response.result.get('info', {}).get('server_state', 'unknown')}")
-
+                async with client:
                     subscribe_request = Subscribe(streams=["transactions"])
                     await client.send(subscribe_request)
-                    self.logger.info(f"Subscribed to transactions on {url}")
 
-                    # Listen for messages asynchronously
                     async for message in client:
                         self._update_heartbeat()
 
@@ -415,30 +401,13 @@ class XRPWatcher(BaseWatcher):
                             tx = message.get('transaction', {})
                             self.process_transaction(tx)
 
-                return True
-
             except Exception as e:
-                log_error('XRP', 'websocket_error', f'WebSocket error on {url}: {e}', e)
-                return False
-
-        async def run_with_fallback():
-            """Try connecting to servers in sequence until one works."""
-            for url in self.websocket_urls:
-                self.logger.info(f"Trying Ripple server: {url}")
-                try:
-                    success = await try_connect_and_monitor(url)
-                    if success:
-                        return  # Successfully connected and monitoring
-                except Exception as e:
-                    self.logger.warning(f"Failed to connect to {url}: {e}")
-                    continue
-
-            # If we get here, all servers failed
-            raise Exception(f"All Ripple WebSocket servers failed: {self.websocket_urls}")
+                log_error('XRP', 'websocket_error', f'WebSocket error: {e}', e)
+                self.connected = False
+                raise
 
         try:
-            # Run the async monitoring in a new event loop
-            asyncio.run(run_with_fallback())
+            asyncio.run(run_websocket())
         except Exception as e:
             log_error('XRP', 'monitoring_error', f'Ripple monitoring error: {e}', e)
             self.connected = False
@@ -531,12 +500,11 @@ class RecoveryTracker:
 
         print("🚀 Starting Unified Recovery Tracker")
         print(f"Monitoring XLM payments >${alert_threshold} in real-time")
-        print(f"Monitoring XRP transactions >${alert_threshold} in real-time")
         print("Only new transactions after startup will be monitored.\n")
 
         # Show current prices
         xlm_price, xrp_price = self.price_service.get_prices()
-        print(f"Current prices - XLM: ${xlm_price:.4f}, XRP: ${xrp_price:.4f}")
+        print(f"Current prices - XLM: ${xlm_price:.4f}")
 
     def run(self) -> None:
         """Main application loop."""
