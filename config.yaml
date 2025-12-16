@@ -1,0 +1,67 @@
+monitoring:
+  # Transaction value threshold for alerts (USD)
+  alert_threshold_usd: 1000
+
+  # Price update interval in seconds
+  price_update_interval: 300 # 5 minutes
+
+  # Connection retry settings
+  max_retry_attempts: 5
+  retry_delay_seconds: 10
+
+  # Logging configuration
+  log_level: INFO
+  log_file: recovery_tracker.log
+  max_log_size_mb: 10
+  backup_count: 3
+
+exchanges:
+  xlm:
+    address: 'GA5XIGA5C7QTPTWXQHY6MCJRMTRZDDRVZGQ6TJCKUOYILKVZFWDFTPL25'
+    name: 'Stellar'
+  xrp:
+    address: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh'
+    name: 'Ripple'
+
+apis:
+  coingecko:
+    base_url: 'https://api.coingecko.com/api/v3'
+    timeout_seconds: 10
+    retry_attempts: 3
+
+  stellar:
+    horizon_url: 'https://horizon.stellar.org'
+
+  ripple:
+    websocket_url: 'wss://xrplcluster.com/'
+    fallback_urls:
+      - 'wss://s1.ripple.com/'
+      - 'wss://s2.ripple.com/'
+      - 'wss://xrpl.ws/'
+    websocket_timeout: 20 # seconds
+
+alerts:
+  enabled: true
+  channels:
+    - console
+    # - email
+    # - webhook
+
+  # Email configuration (uncomment and configure if needed)
+  # email:
+  #   smtp_server: "smtp.gmail.com"
+  #   smtp_port: 587
+  #   username: "your_email@gmail.com"
+  #   password: "your_app_password"
+  #   recipients: ["alert@example.com"]
+
+  # Webhook configuration (uncomment and configure if needed)
+  # webhook:
+  #   url: "https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK"
+  #   headers:
+  #     Content-Type: "application/json"
+
+database:
+  enabled: true
+  path: 'transactions.db'
+  max_records: 10000 # Keep last 10k transactions

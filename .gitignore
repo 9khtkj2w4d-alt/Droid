@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+*.db
+transactions.db
+recovery_tracker.log
+test.log

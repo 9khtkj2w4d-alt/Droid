@@ -1,0 +1,5 @@
+colorama
+stellar_sdk
+xrpl-py
+requests
+PyYAML
